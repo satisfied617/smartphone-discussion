@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>구글 시트 - 교내 스마트폰 사용 토론 준비</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans KR & Inter) -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #f9fbf9;
+        }
+        /* Custom Scrollbar for Spreadsheet feel */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8;
+        }
+        /* Grid cell inputs */
+        .cell-input {
+            border: none;
+            outline: none;
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            font-family: inherit;
+            resize: none;
+            overflow: hidden;
+        }
+        .cell-input:focus {
+            background-color: #e8f0fe;
+        }
+        /* Sheets styling */
+        .grid-header {
+            background-color: #f8f9fa;
+            color: #5f6368;
+            font-weight: 500;
+            text-align: center;
+            user-select: none;
+            border-right: 1px solid #e1e3e1;
+            border-bottom: 1px solid #e1e3e1;
+        }
+        .sheet-cell {
+            border-right: 1px solid #e1e3e1;
+            border-bottom: 1px solid #e1e3e1;
+            position: relative;
+            transition: background-color 0.1s;
+        }
+        .sheet-cell.active {
+            outline: 2px solid #0f9d58;
+            outline-offset: -2px;
+            z-index: 10;
+        }
+        /* Media Print Optimization */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-layout {
+                display: block !important;
+                background: white !important;
+                color: black !important;
+                padding: 20px !important;
+            }
+            .page-break {
+                page-break-before: always;
+            }
+        }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden text-gray-800">
+
+    <!-- GOOGLE SHEETS HEADER (NO-PRINT) -->
+    <header class="no-print bg-white border-b border-gray-200 flex flex-col shrink-0 select-none">
+        <!-- Top row: File details and sharing -->
+        <div class="flex items-center justify-between px-4 py-2">
+            <div class="flex items-center space-x-3">
+                <!-- Sheets Icon (Green Grid) -->
+                <div class="bg-[#0f9d58] text-white p-2 rounded-md flex items-center justify-center shadow-sm">
+                    <i class="fa-solid fa-table-list text-xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <span class="text-lg font-medium text-gray-900 leading-tight" id="doc-title">교내 스마트폰 사용 토론 준비 시트</span>
+                        <span class="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded border border-gray-200">자동 저장됨</span>
+                    </div>
+                    <!-- Menu options -->
+                    <div class="flex items-center space-x-4 mt-1 text-sm text-gray-600">
+                        <button onclick="alertMessage('구글 시트의 핵심 기능을 구현한 웹 앱입니다. 파일 다운로드 및 인쇄 기능을 이용해 보세요.')" class="hover:bg-gray-100 px-2 py-0.5 rounded transition">파일</button>
+                        <button onclick="resetData()" class="hover:bg-gray-100 px-2 py-0.5 text-red-600 font-medium rounded transition">시트 초기화</button>
+                        <button onclick="showQuickHelp()" class="hover:bg-gray-100 px-2 py-0.5 rounded transition text-blue-600"><i class="fa-solid fa-circle-question mr-1"></i>도움말</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stance Quick Indicator & Controls -->
+            <div class="flex items-center space-x-3">
+                <div class="flex bg-gray-100 p-1 rounded-lg border border-gray-200 text-xs font-semibold">
+                    <button id="stance-pro-indicator" onclick="changeStance('찬성(금지)')" class="px-3 py-1.5 rounded-md transition duration-200 bg-white text-emerald-700 shadow-sm">찬성 (사용금지)</button>
+                    <button id="stance-con-indicator" onclick="changeStance('반대(허용)')" class="px-3 py-1.5 rounded-md transition duration-200 text-gray-500 hover:text-gray-900">반대 (사용허용)</button>
+                </div>
+                <button onclick="openPrintModal()" class="bg-[#0f9d58] hover:bg-[#0b8043] text-white font-medium px-4 py-2 rounded-full flex items-center shadow-md hover:shadow-lg transition space-x-2">
+                    <i class="fa-solid fa-print"></i>
+                    <span>발표용 대본 인쇄</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- TOOLBAR -->
+        <div class="bg-[#f8f9fa] border-t border-b border-gray-200 px-4 py-1.5 flex items-center space-x-2 overflow-x-auto text-sm">
+            <!-- Demo loading presets -->
+            <div class="flex items-center space-x-1.5 border-r border-gray-300 pr-3 mr-1">
+                <span class="text-xs font-bold text-gray-500 uppercase tracking-wider">💡 샘플 자동입력:</span>
+                <button onclick="loadSampleData('찬성(금지)')" class="bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs px-2.5 py-1 rounded font-medium transition">
+                    🚫 찬성(금지) 대본 채우기
+                </button>
+                <button onclick="loadSampleData('반대(허용)')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs px-2.5 py-1 rounded font-medium transition">
+                    📱 반대(허용) 대본 채우기
+                </button>
+            </div>
+
+            <!-- Exporting -->
+            <button onclick="exportToExcel()" class="hover:bg-gray-200 p-1.5 rounded text-gray-700 flex items-center space-x-1" title="엑셀 다운로드 (XLS)">
+                <i class="fa-solid fa-file-excel text-emerald-700"></i>
+                <span class="text-xs font-semibold">엑셀 다운로드</span>
+            </button>
+
+            <span class="h-5 w-px bg-gray-300"></span>
+
+            <!-- Formatting Options -->
+            <button onclick="toggleFormat('bold')" id="btn-bold" class="hover:bg-gray-200 p-1.5 rounded text-gray-700 font-bold" title="굵게">가</button>
+            <button onclick="toggleFormat('italic')" id="btn-italic" class="hover:bg-gray-200 p-1.5 rounded text-gray-700 italic" title="기울임꼴"><i>가</i></button>
+            <button onclick="toggleFormat('underline')" id="btn-underline" class="hover:bg-gray-200 p-1.5 rounded text-gray-700 underline" title="밑줄"><u>가</u></button>
+            
+            <span class="h-5 w-px bg-gray-300"></span>
+            
+            <!-- Font sizes -->
+            <div class="flex items-center space-x-1">
+                <button onclick="changeFontSize(-1)" class="hover:bg-gray-200 p-1.5 rounded text-gray-600" title="글씨 작게"><i class="fa-solid fa-minus text-xs"></i></button>
+                <span id="font-size-indicator" class="text-xs font-mono bg-white border border-gray-200 px-2 py-0.5 rounded">14px</span>
+                <button onclick="changeFontSize(1)" class="hover:bg-gray-200 p-1.5 rounded text-gray-600" title="글씨 크게"><i class="fa-solid fa-plus text-xs"></i></button>
+            </div>
+
+            <span class="h-5 w-px bg-gray-300"></span>
+
+            <!-- Alignments -->
+            <button onclick="alignCell('left')" class="hover:bg-gray-200 p-1.5 rounded text-gray-600" title="왼쪽 정렬"><i class="fa-solid fa-align-left"></i></button>
+            <button onclick="alignCell('center')" class="hover:bg-gray-200 p-1.5 rounded text-gray-600" title="가운데 정렬"><i class="fa-solid fa-align-center"></i></button>
+            <button onclick="alignCell('right')" class="hover:bg-gray-200 p-1.5 rounded text-gray-600" title="오른쪽 정렬"><i class="fa-solid fa-align-right"></i></button>
+
+            <span class="h-5 w-px bg-gray-300"></span>
+
+            <!-- Status helper -->
+            <span class="text-xs text-gray-500 italic ml-auto hidden md:inline">셀을 선택하고 더블클릭하여 내용을 입력하세요.</span>
+        </div>
+
+        <!-- FORMULA BAR -->
+        <div class="bg-white border-b border-gray-200 px-3 py-1 flex items-center space-x-2 text-sm">
+            <div class="font-mono text-gray-500 font-bold bg-gray-50 px-2.5 py-1 border border-gray-200 rounded text-center min-w-[50px] select-none shadow-inner" id="selected-cell-coord">A1</div>
+            <div class="text-gray-400 font-mono text-lg font-light select-none">|</div>
+            <div class="text-gray-400 font-bold select-none text-xs italic">fx</div>
+            <div class="flex-1">
+                <input type="text" id="formula-bar-input" oninput="syncFormulaBarToCell(this.value)" class="w-full border border-gray-200 rounded px-2 py-1 focus:outline-none focus:border-[#0f9d58] font-sans text-sm" placeholder="수식 또는 텍스트 입력">
+            </div>
+        </div>
+    </header>
+
+    <!-- SPREADSHEET WORKSPACE CONTAINER (NO-PRINT) -->
+    <main class="no-print flex-1 overflow-auto relative bg-gray-50 flex flex-col">
+        
+        <!-- Sheet 1: 모둠 설정 -->
+        <div id="sheet-tab1" class="sheet-container flex-1 overflow-auto">
+            <table class="table-fixed border-collapse min-w-full text-sm bg-white">
+                <!-- Columns -->
+                <colgroup>
+                    <col class="w-12"> <!-- Row index -->
+                    <col class="w-48"> <!-- Col A: 구분 -->
+                    <col class="w-96"> <!-- Col B: 입력 정보 -->
+                    <col class="w-96"> <!-- Col C: 세부 가이드라인 -->
+                </colgroup>
+                <!-- Column Headers -->
+                <thead>
+                    <tr>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200"></th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">A</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">B</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">C</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Row 1: Title Header (Merged look) -->
+                    <tr class="h-12">
+                        <td class="grid-header">1</td>
+                        <td colspan="3" class="sheet-cell bg-emerald-50 px-4 font-bold text-lg text-emerald-800 border-b border-gray-200">
+                            👥 교내 스마트폰 사용 토론 기본 정보 설정
+                        </td>
+                    </tr>
+                    <!-- Row 2: Tip -->
+                    <tr class="h-10">
+                        <td class="grid-header">2</td>
+                        <td colspan="3" class="sheet-cell bg-yellow-50/50 px-4 text-xs text-amber-800 italic border-b border-gray-200">
+                            📌 여기에 입력하는 이름과 정보는 각 단계별 토론 스크립트에 자동으로 반영되어 유기적으로 연동됩니다.
+                        </td>
+                    </tr>
+                    <!-- Row 3: Column description -->
+                    <tr class="h-9">
+                        <td class="grid-header">3</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">구분</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">입력 및 선택 사항</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">세부 안내 및 작성 팁</td>
+                    </tr>
+                    <!-- Row 4: Team Name -->
+                    <tr class="h-12">
+                        <td class="grid-header">4</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-gray-600">토론 모둠 / 팀 이름</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="B4">
+                            <input type="text" id="cell-B4" class="cell-input px-2 font-medium" placeholder="모둠 이름을 적어주세요 (예: 지성파이터)">
+                        </td>
+                        <td class="sheet-cell px-3 text-xs text-gray-500">모둠을 잘 나타내는 이름을 자유롭게 입력하세요.</td>
+                    </tr>
+                    <!-- Row 5: Stance Selector -->
+                    <tr class="h-12">
+                        <td class="grid-header">5</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-gray-600">팀 입장 설정 (찬/반)</td>
+                        <td class="sheet-cell p-1" data-coord="B5">
+                            <select id="cell-B5" onchange="syncStanceFromDropdown(this.value)" class="w-full h-full bg-transparent border-none outline-none px-2 font-semibold text-emerald-700">
+                                <option value="찬성(금지)">찬성 (교내 스마트폰 전면 금지해야 한다)</option>
+                                <option value="반대(허용)">반대 (교내 스마트폰 자율 사용을 허용해야 한다)</option>
+                            </select>
+                        </td>
+                        <td class="sheet-cell px-3 text-xs text-gray-500">입장에 따라 나머지 시트의 기본 템플릿 문구가 변합니다.</td>
+                    </tr>
+                    <!-- Row 6: Spacer -->
+                    <tr class="h-6">
+                        <td class="grid-header">6</td>
+                        <td colspan="3" class="sheet-cell bg-gray-100"></td>
+                    </tr>
+                    <!-- Row 7: Header Roles -->
+                    <tr class="h-10">
+                        <td class="grid-header">7</td>
+                        <td colspan="3" class="sheet-cell bg-emerald-100 px-4 font-bold text-sm text-emerald-900 border-b border-gray-200">
+                            👥 토론자 역할 분담
+                        </td>
+                    </tr>
+                    <!-- Row 8: 1st Speaker -->
+                    <tr class="h-14">
+                        <td class="grid-header">8</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-gray-600">첫 번째 토론자 (입론)</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="B8">
+                            <input type="text" id="cell-B8" oninput="propagateSpeakerNames()" class="cell-input px-2 font-medium text-blue-800" placeholder="첫 번째 토론자 학생 이름 입력">
+                        </td>
+                        <td class="sheet-cell px-3 text-xs text-gray-500">
+                            <span class="font-bold text-emerald-700">[입론 담당]</span> 우리 팀의 메인 주장을 탄탄한 근거 3가지와 함께 기조발표합니다.
+                        </td>
+                    </tr>
+                    <!-- Row 9: 2nd Speaker -->
+                    <tr class="h-14">
+                        <td class="grid-header">9</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-gray-600">두 번째 토론자 (최후변론)</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="B9">
+                            <input type="text" id="cell-B9" oninput="propagateSpeakerNames()" class="cell-input px-2 font-medium text-blue-800" placeholder="두 번째 토론자 학생 이름 입력">
+                        </td>
+                        <td class="sheet-cell px-3 text-xs text-gray-500">
+                            <span class="font-bold text-emerald-700">[교차조사 & 최후변론]</span> 상대팀 분석, 질문 공세 및 최종 핵심 강조를 담당합니다.
+                        </td>
+                    </tr>
+                    <!-- Row 10: 3rd Speaker -->
+                    <tr class="h-14">
+                        <td class="grid-header">10</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-gray-600">세 번째 토론자 (반론)</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="B10">
+                            <input type="text" id="cell-B10" oninput="propagateSpeakerNames()" class="cell-input px-2 font-medium text-blue-800" placeholder="세 번째 토론자 학생 이름 입력">
+                        </td>
+                        <td class="sheet-cell px-3 text-xs text-gray-500">
+                            <span class="font-bold text-emerald-700">[반론 담당]</span> 상대방 주장의 허점을 날카롭게 지적하고 우리 팀을 방어합니다.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sheet 2: 입론 단계 (Main Argument) -->
+        <div id="sheet-tab2" class="sheet-container flex-1 overflow-auto hidden">
+            <table class="table-fixed border-collapse min-w-full text-sm bg-white">
+                <colgroup>
+                    <col class="w-12"> <!-- Row ID -->
+                    <col class="w-32"> <!-- Step -->
+                    <col class="w-48"> <!-- Section -->
+                    <col class="w-[600px]"> <!-- Content -->
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200"></th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">A</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">B</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">C</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="h-12">
+                        <td class="grid-header">1</td>
+                        <td colspan="3" class="sheet-cell bg-emerald-50 px-4 font-bold text-base text-emerald-800 border-b border-gray-200">
+                            🎤 01. 입론 단계 (우리 팀의 강력한 주장 펼치기)
+                        </td>
+                    </tr>
+                    <tr class="h-10">
+                        <td class="grid-header">2</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">단계</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">세부 항목</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">작성 내용 (더블 클릭하여 상세 입력)</td>
+                    </tr>
+                    <tr class="h-12">
+                        <td class="grid-header">3</td>
+                        <td class="sheet-cell bg-blue-50/50 px-3 font-medium text-gray-600">발표 정보</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">발표자 (첫 번째 토론자)</td>
+                        <td class="sheet-cell px-3 py-2 font-bold text-emerald-700 bg-emerald-50/30" id="tab2-speaker-cell">
+                            - (모둠 설정에서 먼저 이름을 입력해 주세요)
+                        </td>
+                    </tr>
+                    <!-- Intro background -->
+                    <tr class="h-20">
+                        <td class="grid-header">4</td>
+                        <td class="sheet-cell bg-blue-50/50 px-3 font-medium text-gray-600" rowspan="2">서론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">배경 설명</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C4">
+                            <textarea id="cell-Tab2_C4" class="cell-input px-2 text-xs" placeholder="스마트폰 보급률, 교내 스마트폰 사용과 관련된 사회적 현상이나 문제 제기를 입력해 주세요."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Core assertion -->
+                    <tr class="h-16">
+                        <td class="grid-header">5</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">핵심 주장 선언</td>
+                        <td class="sheet-cell px-3 py-2 bg-gray-50 font-semibold" id="tab2-stance-assertion">
+                            "저희 팀은 이번 주제 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 [ 찬성 / 반대 ] 합니다."
+                        </td>
+                    </tr>
+                    <!-- Core 1 -->
+                    <tr class="h-16">
+                        <td class="grid-header">6</td>
+                        <td class="sheet-cell bg-emerald-50/30 px-3 font-medium text-gray-600" rowspan="6">본론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-red-700">이유 1 (주장 1)</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C6">
+                            <textarea id="cell-Tab2_C6" class="cell-input px-2 font-medium" placeholder="첫째, [여기에 핵심 주장의 첫 번째 이유를 명확하게 기록하세요]"></textarea>
+                        </td>
+                    </tr>
+                    <tr class="h-18">
+                        <td class="grid-header">7</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">근거 / 통계자료 1</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C7">
+                            <textarea id="cell-Tab2_C7" class="cell-input px-2 text-xs" placeholder="이유 1에 힘을 실어줄 구체적 설문조사, 학술 자료, 연구 결과 등을 기술하세요."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Core 2 -->
+                    <tr class="h-16">
+                        <td class="grid-header">8</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-blue-700">이유 2 (주장 2)</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C8">
+                            <textarea id="cell-Tab2_C8" class="cell-input px-2 font-medium" placeholder="둘째, [두 번째 핵심 명분을 작성하세요]"></textarea>
+                        </td>
+                    </tr>
+                    <tr class="h-18">
+                        <td class="grid-header">9</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">근거 / 구체적 예시 2</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C9">
+                            <textarea id="cell-Tab2_C9" class="cell-input px-2 text-xs" placeholder="이유 2를 완벽하게 증명할 수 있는 우리 일상이나 통계 데이터를 기술하세요."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Core 3 -->
+                    <tr class="h-16">
+                        <td class="grid-header">10</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-purple-700">이유 3 (주장 3)</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C10">
+                            <textarea id="cell-Tab2_C10" class="cell-input px-2 font-medium" placeholder="셋째, [세 번째 핵심 논거를 명시하세요]"></textarea>
+                        </td>
+                    </tr>
+                    <tr class="h-18">
+                        <td class="grid-header">11</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">근거 / 설득 요소 3</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C11">
+                            <textarea id="cell-Tab2_C11" class="cell-input px-2 text-xs" placeholder="이유 3을 지지하기 위한 추가 보조 데이터를 입력하세요."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Outro -->
+                    <tr class="h-16">
+                        <td class="grid-header">12</td>
+                        <td class="sheet-cell bg-yellow-50/50 px-3 font-medium text-gray-600" rowspan="2">결론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">주장 재정리</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab2_C12">
+                            <textarea id="cell-Tab2_C12" class="cell-input px-2 font-medium" placeholder="스마트폰은 우리에게 ______ 이므로, 눈앞에서 무조건 치워버리는 것(혹은 방치하는 것)은 근본적 해결책이 아닙니다."></textarea>
+                        </td>
+                    </tr>
+                    <tr class="h-12">
+                        <td class="grid-header">13</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">최종 선언</td>
+                        <td class="sheet-cell px-3 py-2 bg-emerald-50 text-emerald-800 font-bold" id="tab2-stance-outro">
+                            "따라서 저희는 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 최종적으로 [ 찬성 / 반대 ] 합니다."
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sheet 3: 반론 단계 (Rebuttal) -->
+        <div id="sheet-tab3" class="sheet-container flex-1 overflow-auto hidden">
+            <table class="table-fixed border-collapse min-w-full text-sm bg-white">
+                <colgroup>
+                    <col class="w-12">
+                    <col class="w-32">
+                    <col class="w-48">
+                    <col class="w-[600px]">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200"></th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">A</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">B</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">C</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="h-12">
+                        <td class="grid-header">1</td>
+                        <td colspan="3" class="sheet-cell bg-rose-50 px-4 font-bold text-base text-rose-800 border-b border-gray-200">
+                            🛡️ 02. 반론 단계 (상대 팀의 허점을 분석하고 뒤집기)
+                        </td>
+                    </tr>
+                    <tr class="h-10">
+                        <td class="grid-header">2</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">단계</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">세부 항목</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">작성 내용</td>
+                    </tr>
+                    <tr class="h-12">
+                        <td class="grid-header">3</td>
+                        <td class="sheet-cell bg-rose-50/20 px-3 font-medium text-gray-600">발표 정보</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">발표자 (세 번째 토론자)</td>
+                        <td class="sheet-cell px-3 py-2 font-bold text-rose-700 bg-rose-50/30" id="tab3-speaker-cell">
+                            - (모둠 설정에서 먼저 이름을 입력해 주세요)
+                        </td>
+                    </tr>
+                    <!-- Summarize opp argument -->
+                    <tr class="h-18">
+                        <td class="grid-header">4</td>
+                        <td class="sheet-cell bg-rose-50/20 px-3 font-medium text-gray-600">서론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium text-rose-900">상대팀 논리 예측/요약</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab3_C4">
+                            <textarea id="cell-Tab3_C4" class="cell-input px-2 text-xs" placeholder="상대 팀은 스마트폰이 [학습도구/자유보장] 등의 이유로 교내 사용을 [허용/금지]해야 한다고 할 것이나, 저희는 이에 동의할 수 없습니다."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Rebuttals -->
+                    <tr class="h-18">
+                        <td class="grid-header">5</td>
+                        <td class="sheet-cell bg-rose-50/20 px-3 font-medium text-gray-600" rowspan="3">본론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">상대 1차 주장 반박</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab3_C5">
+                            <textarea id="cell-Tab3_C5" class="cell-input px-2" placeholder="상대 팀은 첫째로 [예상주장]이라 하셨으나, 실제 현장에선 [팩트폭격 및 반박 근거]입니다."></textarea>
+                        </td>
+                    </tr>
+                    <tr class="h-18">
+                        <td class="grid-header">6</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">상대 2차 주장 반박</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab3_C6">
+                            <textarea id="cell-Tab3_C6" class="cell-input px-2" placeholder="둘째로 [예상주장]이라는 의견은, [반대 사례나 통계 근거]라는 한계를 보입니다."></textarea>
+                        </td>
+                    </tr>
+                    <tr class="h-18">
+                        <td class="grid-header">7</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">상대 3차 주장 반박</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab3_C7">
+                            <textarea id="cell-Tab3_C7" class="cell-input px-2" placeholder="셋째로 [예상주장]이라는 말 역시, [추가적인 부작용이나 실태]를 간과한 논리입니다."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Outro -->
+                    <tr class="h-16">
+                        <td class="grid-header">8</td>
+                        <td class="sheet-cell bg-rose-50/20 px-3 font-medium text-gray-600">결론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">반론 요약 마무리</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab3_C8">
+                            <textarea id="cell-Tab3_C8" class="cell-input px-2 font-medium" placeholder="부작용이나 갈등이 염려되어 통제(또는 방치)하는 것은 대안이 아닙니다. 따라서 상대 주장은 설득력이 낮습니다."></textarea>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Sheet 4: 최후 변론 (Closing) -->
+        <div id="sheet-tab4" class="sheet-container flex-1 overflow-auto hidden">
+            <table class="table-fixed border-collapse min-w-full text-sm bg-white">
+                <colgroup>
+                    <col class="w-12">
+                    <col class="w-32">
+                    <col class="w-48">
+                    <col class="w-[600px]">
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200"></th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">A</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">B</th>
+                        <th class="grid-header py-1 bg-gray-100 text-xs border border-gray-200">C</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="h-12">
+                        <td class="grid-header">1</td>
+                        <td colspan="3" class="sheet-cell bg-amber-50 px-4 font-bold text-base text-amber-800 border-b border-gray-200">
+                            🏆 03. 최후 변론 단계 (비유와 격언으로 설득 쐐기 박기)
+                        </td>
+                    </tr>
+                    <tr class="h-10">
+                        <td class="grid-header">2</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">단계</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">세부 항목</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-semibold text-gray-700">작성 내용</td>
+                    </tr>
+                    <tr class="h-12">
+                        <td class="grid-header">3</td>
+                        <td class="sheet-cell bg-amber-50/20 px-3 font-medium text-gray-600">발표 정보</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">발표자 (두 번째 토론자)</td>
+                        <td class="sheet-cell px-3 py-2 font-bold text-amber-700 bg-amber-50/30" id="tab4-speaker-cell">
+                            - (모둠 설정에서 먼저 이름을 입력해 주세요)
+                        </td>
+                    </tr>
+                    <!-- Core Stance -->
+                    <tr class="h-14">
+                        <td class="grid-header">4</td>
+                        <td class="sheet-cell bg-amber-50/20 px-3 font-medium text-gray-600" rowspan="3">핵심 설득</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">우리 팀 입장 재확인</td>
+                        <td class="sheet-cell px-3 py-2 bg-amber-50/10 font-medium" id="tab4-stance-intro">
+                            "판정단과 학생 여러분, 저희 [ 찬성 / 반대 ] 팀은 오늘 본 논제에 대하여 비장한 심정으로 최후 변론을 시작하겠습니다."
+                        </td>
+                    </tr>
+                    <!-- Analogies -->
+                    <tr class="h-20">
+                        <td class="grid-header">5</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">쟁점 비유 및 격언 활용</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab4_C5">
+                            <textarea id="cell-Tab4_C5" class="cell-input px-2 text-xs" placeholder="오늘 토론에서 상대는 ______ 라 주장했으나 이는 마치 ______ 와 같은 행동입니다. 속담에 ______ 라는 말이 있듯이..."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Alternatives -->
+                    <tr class="h-18">
+                        <td class="grid-header">6</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">근본적 교육 대안 제안</td>
+                        <td class="sheet-cell p-1 active-cell-hook" data-coord="Tab4_C6">
+                            <textarea id="cell-Tab4_C6" class="cell-input px-2 text-xs" placeholder="학교는 무작정 통제하기만 보단 [구체적 대안이나 주장을 굳히는 실천 방안]을 실천해야 건강한 배움터가 될 수 있습니다."></textarea>
+                        </td>
+                    </tr>
+                    <!-- Closing Appeal -->
+                    <tr class="h-16">
+                        <td class="grid-header">7</td>
+                        <td class="sheet-cell bg-amber-50/20 px-3 font-medium text-gray-600">최종 변론</td>
+                        <td class="sheet-cell bg-gray-50 px-3 font-medium">최종 호소 및 판정 유도</td>
+                        <td class="sheet-cell px-3 py-2 bg-amber-50 font-bold" id="tab4-stance-outro">
+                            "우리 모두가 함께 성장할 행복한 학교 문화를 위해, 저희 [ 찬성 / 반대 ] 팀의 실질적인 의견을 지지해 주시기 바랍니다. 이상으로 마칩니다. 감사합니다!"
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+    </main>
+
+    <!-- SPREADSHEET BOTTOM TAB BAR (NO-PRINT) -->
+    <footer class="no-print bg-[#f8f9fa] border-t border-gray-300 px-4 py-2 flex items-center justify-between select-none shrink-0">
+        <div class="flex items-center space-x-1">
+            <button onclick="switchTab(1)" id="tab-btn-1" class="px-4 py-1.5 rounded-t-lg border-t-2 border-emerald-600 bg-white font-semibold text-emerald-800 shadow-sm flex items-center space-x-1.5 transition">
+                <i class="fa-solid fa-users text-xs"></i>
+                <span>👥 모둠 구성 및 설정</span>
+            </button>
+            <button onclick="switchTab(2)" id="tab-btn-2" class="px-4 py-1.5 rounded-t-lg border-t-2 border-transparent hover:bg-gray-200 text-gray-600 font-medium flex items-center space-x-1.5 transition">
+                <i class="fa-solid fa-microphone text-xs"></i>
+                <span>🎤 01. 입론 단계</span>
+            </button>
+            <button onclick="switchTab(3)" id="tab-btn-3" class="px-4 py-1.5 rounded-t-lg border-t-2 border-transparent hover:bg-gray-200 text-gray-600 font-medium flex items-center space-x-1.5 transition">
+                <i class="fa-solid fa-shield-halved text-xs"></i>
+                <span>🛡️ 02. 반론 단계</span>
+            </button>
+            <button onclick="switchTab(4)" id="tab-btn-4" class="px-4 py-1.5 rounded-t-lg border-t-2 border-transparent hover:bg-gray-200 text-gray-600 font-medium flex items-center space-x-1.5 transition">
+                <i class="fa-solid fa-trophy text-xs"></i>
+                <span>🏆 03. 최후 변론</span>
+            </button>
+        </div>
+        <div class="text-xs text-gray-500 font-semibold flex items-center space-x-4">
+            <span>💾 모든 데이터 브라우저 임시보관 실시간 연동 중</span>
+            <span id="current-stance-indicator-footer" class="bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded">현재 입장: 찬성 (사용금지)</span>
+        </div>
+    </footer>
+
+    <!-- PRINT LAYOUT (HIDDEN BY DEFAULT, ONLY SHOWN IN PRINT MODE) -->
+    <div id="print-area" class="hidden print-layout max-w-4xl mx-auto p-12 bg-white text-black leading-relaxed font-sans text-base">
+        <!-- Document Title Block -->
+        <div class="border-b-4 border-double border-gray-800 pb-4 mb-6 text-center">
+            <h1 class="text-3xl font-bold mb-2">교내 스마트폰 사용 토론 준비 위크시트</h1>
+            <p class="text-sm text-gray-600 font-mono">모둠명: <span class="font-bold text-black border-b border-black px-4 py-0.5" id="p-team-name">미설정</span> | 입장: <span class="font-bold text-black border-b border-black px-4 py-0.5" id="p-stance">찬성(금지)</span></p>
+        </div>
+
+        <!-- Team setup -->
+        <div class="mb-8">
+            <h2 class="text-xl font-bold bg-gray-100 px-3 py-1.5 rounded mb-3 flex items-center"><span class="w-1.5 h-5 bg-emerald-600 inline-block mr-2"></span>👥 우리 모둠 역할 분담</h2>
+            <div class="grid grid-cols-3 gap-4 text-sm">
+                <div class="border border-gray-300 p-3 rounded">
+                    <span class="block text-gray-500 font-semibold mb-1">첫 번째 토론자 (입론)</span>
+                    <span id="p-role1" class="font-bold text-base">-</span>
+                </div>
+                <div class="border border-gray-300 p-3 rounded">
+                    <span class="block text-gray-500 font-semibold mb-1">두 번째 토론자 (최후변론)</span>
+                    <span id="p-role2" class="font-bold text-base">-</span>
+                </div>
+                <div class="border border-gray-300 p-3 rounded">
+                    <span class="block text-gray-500 font-semibold mb-1">세 번째 토론자 (반론)</span>
+                    <span id="p-role3" class="font-bold text-base">-</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-break"></div>
+
+        <!-- Tab 1: 입론 -->
+        <div class="mb-10">
+            <h2 class="text-2xl font-bold border-b-2 border-emerald-600 pb-2 mb-4">🎤 01. 입론 단계 (우리 팀 주장 펼치기)</h2>
+            <p class="text-sm text-gray-600 mb-3 font-semibold">발표자: <span id="p-spk1" class="underline font-bold text-black text-base"></span></p>
+            
+            <div class="space-y-4 text-justify">
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h3 class="font-bold text-gray-800 mb-1">[서론 - 배경설명]</h3>
+                    <p id="p-tab2-bg" class="whitespace-pre-wrap pl-2 border-l-2 border-gray-300">-</p>
+                </div>
+                <div class="bg-emerald-50/50 p-4 rounded-lg border border-emerald-200 font-semibold text-emerald-900">
+                    "저희 팀은 이번 주제 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 <span id="p-tab2-opinion" class="underline font-bold text-lg text-black">찬성(금지)</span> 합니다."
+                </div>
+
+                <div class="space-y-3">
+                    <div class="border border-gray-200 p-4 rounded-lg">
+                        <span class="font-bold text-emerald-700">이유 1:</span> <span id="p-tab2-reason1" class="font-bold text-black">-</span>
+                        <p class="text-sm text-gray-600 mt-1 pl-4 border-l border-gray-300"><span class="font-semibold block text-xs text-gray-400">근거 1</span> <span id="p-tab2-ev1">-</span></p>
+                    </div>
+                    <div class="border border-gray-200 p-4 rounded-lg">
+                        <span class="font-bold text-emerald-700">이유 2:</span> <span id="p-tab2-reason2" class="font-bold text-black">-</span>
+                        <p class="text-sm text-gray-600 mt-1 pl-4 border-l border-gray-300"><span class="font-semibold block text-xs text-gray-400">근거 2</span> <span id="p-tab2-ev2">-</span></p>
+                    </div>
+                    <div class="border border-gray-200 p-4 rounded-lg">
+                        <span class="font-bold text-emerald-700">이유 3:</span> <span id="p-tab2-reason3" class="font-bold text-black">-</span>
+                        <p class="text-sm text-gray-600 mt-1 pl-4 border-l border-gray-300"><span class="font-semibold block text-xs text-gray-400">근거 3</span> <span id="p-tab2-ev3">-</span></p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h3 class="font-bold text-gray-800 mb-1">[결론]</h3>
+                    <p id="p-tab2-summary" class="whitespace-pre-wrap pl-2 border-l-2 border-gray-300">-</p>
+                    <p class="font-semibold text-emerald-800 mt-2">"따라서 저희는 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 다시 한번 <span id="p-tab2-final-opinion" class="underline font-bold text-black"></span> 합니다."</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-break"></div>
+
+        <!-- Tab 2: 반론 -->
+        <div class="mb-10">
+            <h2 class="text-2xl font-bold border-b-2 border-rose-600 pb-2 mb-4">🛡️ 02. 반론 단계 (상대 팀 공격 꺾기)</h2>
+            <p class="text-sm text-gray-600 mb-3 font-semibold">발표자: <span id="p-spk3" class="underline font-bold text-black text-base"></span></p>
+
+            <div class="space-y-4 text-justify">
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h3 class="font-bold text-rose-800 mb-1">[서론 - 상대 주장 요약]</h3>
+                    <p id="p-tab3-opp" class="whitespace-pre-wrap pl-2 border-l-2 border-gray-300">-</p>
+                </div>
+
+                <div class="space-y-3">
+                    <div class="border border-gray-200 p-4 rounded-lg">
+                        <span class="font-bold text-rose-700">상대 팀 첫 번째 주장 반박:</span>
+                        <p id="p-tab3-rebut1" class="text-gray-800 mt-1 pl-2 border-l-2 border-rose-200">-</p>
+                    </div>
+                    <div class="border border-gray-200 p-4 rounded-lg">
+                        <span class="font-bold text-rose-700">상대 팀 두 번째 주장 반박:</span>
+                        <p id="p-tab3-rebut2" class="text-gray-800 mt-1 pl-2 border-l-2 border-rose-200">-</p>
+                    </div>
+                    <div class="border border-gray-200 p-4 rounded-lg">
+                        <span class="font-bold text-rose-700">상대 팀 세 번째 주장 반박:</span>
+                        <p id="p-tab3-rebut3" class="text-gray-800 mt-1 pl-2 border-l-2 border-rose-200">-</p>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h3 class="font-bold text-gray-800 mb-1">[결론 - 반론 마무리]</h3>
+                    <p id="p-tab3-close" class="whitespace-pre-wrap pl-2 border-l-2 border-gray-300">-</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="page-break"></div>
+
+        <!-- Tab 3: 최후변론 -->
+        <div class="mb-10">
+            <h2 class="text-2xl font-bold border-b-2 border-amber-600 pb-2 mb-4">🏆 03. 최후 변론 단계 (최종 다지기)</h2>
+            <p class="text-sm text-gray-600 mb-3 font-semibold">발표자: <span id="p-spk2" class="underline font-bold text-black text-base"></span></p>
+
+            <div class="space-y-4 text-justify">
+                <div class="bg-amber-50/40 p-4 rounded-lg border border-amber-200">
+                    <h3 class="font-bold text-amber-800 mb-1">[우리 팀의 입장 강조]</h3>
+                    <p class="font-medium">"판정단 여러분, 그리고 친구 여러분. 저희 <span id="p-tab4-role" class="underline font-bold text-black"></span> 팀은 오늘 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 대해 최종적으로 최후 변론을 하겠습니다."</p>
+                </div>
+
+                <div class="border border-gray-200 p-4 rounded-lg">
+                    <span class="font-bold text-amber-700 block mb-1">[쟁점 요약 및 비유/격언 활용]</span>
+                    <p id="p-tab4-metaphor" class="text-gray-800 pl-2 border-l-2 border-amber-300 whitespace-pre-wrap">-</p>
+                </div>
+
+                <div class="border border-gray-200 p-4 rounded-lg">
+                    <span class="font-bold text-amber-700 block mb-1">[학교의 역할 및 대안 제시]</span>
+                    <p id="p-tab4-alt" class="text-gray-800 pl-2 border-l-2 border-amber-300 whitespace-pre-wrap">-</p>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                    <h3 class="font-bold text-gray-800 mb-1">[최종 마무리 호소]</h3>
+                    <p class="font-semibold text-gray-900">"우리 모두가 더 성장할 수 있는 행복한 학교생활을 위해, 저희 <span id="p-tab4-final-role" class="underline font-bold"></span> 팀의 손을 최종 선택해 주십시오. 이상으로 최후 변론을 마치겠습니다. 감사합니다."</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- QUICK HELP MODAL -->
+    <div id="help-modal" class="no-print fixed inset-0 bg-black/50 z-50 flex items-center justify-center hidden">
+        <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6 m-4">
+            <div class="flex items-center justify-between border-b border-gray-200 pb-3 mb-4">
+                <h3 class="text-lg font-bold text-[#0f9d58]"><i class="fa-solid fa-circle-info mr-1.5"></i>스마트 토론 시트 사용 방법</h3>
+                <button onclick="toggleHelpModal(false)" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="space-y-3.5 text-sm text-gray-600">
+                <p>💡 <span class="font-bold text-gray-800">모둠 설정에서 먼저 시작하기:</span><br>모둠 설정 탭에서 이름과 찬/반 선택만 완료하면, 다음 탭들에 이름과 뼈대 본문이 마법처럼 연동됩니다!</p>
+                <p>📑 <span class="font-bold text-gray-800">셀 편집 및 포맷팅:</span><br>아무 셀이나 클릭하면 수식 입력줄이나 셀 내부에서 직접 텍스트 작성이 가능합니다. 툴바를 이용해 글자 굵기 및 크기를 변경해 보세요.</p>
+                <p>🚀 <span class="font-bold text-[#0f9d58]">샘플 불러오기 활용하기:</span><br>상단의 '찬성 대본 채우기' 혹은 '반대 대본 채우기' 버튼을 클릭하면 실제 고품질 토론 대본 데이터로 시트가 채워져 토론 연습이 매우 쉬워집니다.</p>
+                <p>🖨️ <span class="font-bold text-gray-800">인쇄 기능:</span><br>우측 상단의 '인쇄' 버튼을 클릭 시 격자형 시트 대신 **제출용 예쁜 발표 보고서** 디자인 형태로 즉시 출력 및 PDF 저장이 가능합니다.</p>
+            </div>
+            <div class="mt-6 text-right">
+                <button onclick="toggleHelpModal(false)" class="bg-[#0f9d58] hover:bg-[#0b8043] text-white px-5 py-2 rounded-lg font-medium shadow transition">확인했습니다</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- NOTIFICATION BOX -->
+    <div id="alert-box" class="no-print fixed bottom-16 right-6 bg-gray-900 text-white px-5 py-3.5 rounded-xl shadow-xl z-50 transform translate-y-20 opacity-0 transition duration-300 flex items-center space-x-3 text-sm">
+        <i class="fa-solid fa-circle-info text-[#0f9d58] text-lg"></i>
+        <span id="alert-text">성공적으로 반영되었습니다.</span>
+    </div>
+
+    <script>
+        // Core spreadsheet state object
+        const appState = {
+            currentTab: 1,
+            activeCell: 'B4',
+            currentStance: '찬성(금지)', // 찬성(금지) or 반대(허용)
+            // Storing customized styles
+            cellStyles: {
+                bold: {},
+                italic: {},
+                underline: {},
+                fontSize: {},
+                alignment: {}
+            },
+            // Saved raw cell values
+            cells: {
+                // Tab 1 setup
+                'B4': '우리 모둠명',
+                'B5': '찬성(금지)',
+                'B8': '김철수',
+                'B9': '이영희',
+                'B10': '박민수',
+                // Tab 2 core variables
+                'Tab2_C4': '최근 학교 등굣길이나 교실에서 학생들이 눈만 뜨면 하루 종일 스마트폰 게임이나 소셜 미디어(SNS)에 중독되어 있는 광경을 심심치 않게 목격할 수 있습니다. 스마트폰의 과도한 사용이 교육 환경에 방해 요소가 되며 교내 질서에 큰 타격을 입힌다는 여론이 점차 뜨거워지고 있습니다.',
+                'Tab2_C6': '첫째, 면학 분위기를 심각하게 저해하고 수업 집중도를 떨어뜨립니다.',
+                'Tab2_C7': '수업 중 알림음이 울리거나 책상 밑으로 숨겨 게임이나 유튜브 쇼츠를 시청하는 빈도가 매우 빈번합니다. 실제로 모 교육학술지에 따르면 교내 스마트폰 자율 사용 시 수업 중 딴짓 비율이 약 40% 이상 상승한다는 결과가 보고되었습니다.',
+                'Tab2_C8': '둘째, 학생들의 정신 및 신체 건강에 치명적이며, 대면 교우관계 갈등을 촉발합니다.',
+                'Tab2_C9': '쉬는 시간에도 친구와 눈을 맞추며 운동장에서 뛰어노는 대신, 오직 화면만 바라보는 도파민 중독에 빠지게 됩니다. 또한 카톡 방이나 SNS 단체방을 통한 언어폭력 및 사이버 불링 문제가 교내 주요 학폭 유형으로 급부상하는 실태입니다.',
+                'Tab2_C10': '셋째, 학교라는 공간의 본래 정체성과 소통 목적의 왜곡을 방지해야 합니다.',
+                'Tab2_C11': '학교는 단순 지식 습득을 넘어 더불어 사는 삶과 자기 조절력을 훈련하는 사회화 기구입니다. 자제력이 미성숙한 청소년기 학생들에게 무조건적인 자율이라는 방임 대신, 하루 중 단 몇 시간이라도 디지털 해독(디톡스) 환경을 학교가 앞장서 규정해줄 의무가 존재합니다.',
+                'Tab2_C12': '스마트폰은 우리에게 많은 편의성을 가져다주지만, 자라나는 성장기 시기에 교실에서만큼은 성장의 자양분이 아닌 독이 되는 무기이므로, 눈앞에서 치워 올바른 절제의 규칙을 심는 예방책이 최선책입니다.',
+                
+                // Tab 3 core variables (Pro stance example default)
+                'Tab3_C4': '상대 팀은 스마트폰이 유용한 디지털 기기이며 긴급 연락 및 교육 도구로 활용될 수 있어 학생의 자율적 교내 사용을 완벽하게 허용해야 한다고 강하게 주장하실 것입니다. 그러나 이는 스마트폰의 과다한 부작용을 지나치게 간과한 무책임한 낙관론에 불과합니다.',
+                'Tab3_C5': '상대 팀은 첫째 주장으로 모르는 지식의 즉각 검색이나 교육용 앱 활용 등 학습 도구의 가치를 강조하셨습니다. 하지만 대부분의 교실 환경에서 실제 크롬북이나 학교 공용 태블릿 등 안전한 학습 기기가 구비되어 가고 있으며, 개인 스마트폰은 대부분 학업이 아닌 오락과 오용으로 이어집니다.',
+                'Tab3_C6': '둘째 주장으로 자유 침해 및 강제 통제라는 의견을 제시하셨지만, 학교 급식에서 건강을 위해 영양을 한정하고 등교 시간 등의 규율이 있는 것처럼, 스마트폰 금지는 자유 침해가 아니라 교육적 집중 권리를 완벽 보장하기 위한 최소한의 안전 규율입니다.',
+                'Tab3_C7': '셋째 주장인 비상시 긴급 연락망 확보의 경우, 학교에 마련된 담임 교사 유선 연락이나 교무실 전화를 이용하면 즉각적이고 정확한 공적 소통이 가능하므로 개인 기기가 없어도 전혀 지장이 발생하지 않습니다.',
+                'Tab3_C8': '스마트폰 오용과 사각지대의 갈등을 학교가 방치하며 자율이란 명분으로 뒤로 물러서는 것은 교육적 무관심에 가깝습니다. 실효적인 교우관계 복원과 몰입도를 위해 교내 사용 금지가 합리적 대안입니다.',
+                
+                // Tab 4 core variables (Pro stance example default)
+                'Tab4_C5': '오늘 토론에서 상대 반대 팀은 스마트폰 사용을 온전히 학생들의 자율 역량에 맡기자고 재차 주장했습니다. 하지만 자제력이 아직 완전하지 못한 학생들에게 조절 능력을 마냥 기대하는 것은 마치 브레이크가 아직 미숙한 초보 운전자에게 고속도로 질주를 맡겨버리는 격과 같습니다. 속담에 "소 잃고 외양간 고친다"라는 말이 있듯이, 이미 도파민 중독과 학업 저하가 굳어지고 나면 돌이키기 무척 어렵습니다.',
+                'Tab4_C6': '학교는 단순히 학생들의 요구에 타협하여 방치하기보다 올바른 교육적 절제를 깨달을 수 있도록 통제된 환경을 능동적으로 구축해야 합니다. 그것이 일상의 몰입과 성장을 보장하는 지름길입니다.'
+            }
+        };
+
+        window.onload = function() {
+            // Check localstorage
+            const saved = localStorage.getItem('google_sheets_debate_v1');
+            if (saved) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    appState.cells = { ...appState.cells, ...parsed.cells };
+                    appState.currentStance = parsed.currentStance || '찬성(금지)';
+                    appState.cellStyles = parsed.cellStyles || appState.cellStyles;
+                } catch(e) {}
+            }
+            
+            // Set cell values into HTML inputs
+            initUI();
+            
+            // Register interaction handlers
+            setupEventHandlers();
+            
+            // Render first tab
+            switchTab(1);
+            
+            // Update formulas/stances
+            updateStanceUIEffects();
+        };
+
+        function setupEventHandlers() {
+            // Apply click events on each editable grid cell cell-wrapper
+            document.querySelectorAll('.sheet-cell').forEach(cell => {
+                const coord = cell.getAttribute('data-coord');
+                if (!coord) return;
+                
+                cell.addEventListener('click', function(e) {
+                    selectCell(coord);
+                    e.stopPropagation();
+                });
+            });
+
+            // Handle global clicks to deselect or manage key presses
+            document.addEventListener('click', function() {
+                // Keep active element marked
+            });
+        }
+
+        function selectCell(coord) {
+            // Remove previous active classes
+            document.querySelectorAll('.sheet-cell').forEach(c => {
+                c.classList.remove('active');
+            });
+
+            appState.activeCell = coord;
+            
+            // Highlight parent TD element
+            const cellElem = document.querySelector(`[data-coord="${coord}"]`);
+            if (cellElem) {
+                cellElem.classList.add('active');
+            }
+
+            // Update formula bar coordinate box and text value
+            document.getElementById('selected-cell-coord').innerText = coord;
+            
+            // Find input element of active cell
+            const inputId = `cell-${coord}`;
+            const inputElem = document.getElementById(inputId);
+            if (inputElem) {
+                document.getElementById('formula-bar-input').value = inputElem.value;
+                // Highlight formatting toolbar states
+                updateToolbarBtnStates(coord);
+            }
+        }
+
+        function syncFormulaBarToCell(val) {
+            const coord = appState.activeCell;
+            if (!coord) return;
+
+            const inputElem = document.getElementById(`cell-${coord}`);
+            if (inputElem) {
+                inputElem.value = val;
+                appState.cells[coord] = val;
+                
+                // Run instant automatic name/stance propagation logic
+                if (coord === 'B8' || coord === 'B9' || coord === 'B10') {
+                    propagateSpeakerNames();
+                }
+                
+                saveToLocalStorage();
+            }
+        }
+
+        // Apply grid changes on elements directly
+        function initUI() {
+            Object.keys(appState.cells).forEach(coord => {
+                const elem = document.getElementById(`cell-${coord}`);
+                if (elem) {
+                    elem.value = appState.cells[coord];
+                    
+                    // Apply saved formatting
+                    applySavedStyles(coord, elem);
+                }
+            });
+            
+            // Handle Dropdown defaults
+            const dropdown = document.getElementById('cell-B5');
+            if (dropdown) {
+                dropdown.value = appState.currentStance;
+            }
+
+            propagateSpeakerNames();
+        }
+
+        function toggleFormat(styleType) {
+            const coord = appState.activeCell;
+            if (!coord) return;
+
+            const inputElem = document.getElementById(`cell-${coord}`);
+            if (!inputElem) return;
+
+            // Toggle state
+            if (!appState.cellStyles[styleType][coord]) {
+                appState.cellStyles[styleType][coord] = true;
+            } else {
+                delete appState.cellStyles[styleType][coord];
+            }
+
+            applyStyleToElem(inputElem, styleType, appState.cellStyles[styleType][coord]);
+            updateToolbarBtnStates(coord);
+            saveToLocalStorage();
+        }
+
+        function applyStyleToElem(elem, styleType, isActive) {
+            if (styleType === 'bold') {
+                elem.style.fontWeight = isActive ? 'bold' : 'normal';
+            } else if (styleType === 'italic') {
+                elem.style.fontStyle = isActive ? 'italic' : 'normal';
+            } else if (styleType === 'underline') {
+                elem.style.textDecoration = isActive ? 'underline' : 'none';
+            }
+        }
+
+        function applySavedStyles(coord, elem) {
+            if (appState.cellStyles.bold[coord]) elem.style.fontWeight = 'bold';
+            if (appState.cellStyles.italic[coord]) elem.style.fontStyle = 'italic';
+            if (appState.cellStyles.underline[coord]) elem.style.textDecoration = 'underline';
+            
+            if (appState.cellStyles.alignment[coord]) {
+                elem.style.textAlign = appState.cellStyles.alignment[coord];
+            }
+            if (appState.cellStyles.fontSize[coord]) {
+                elem.style.fontSize = appState.cellStyles.fontSize[coord] + 'px';
+            }
+        }
+
+        function updateToolbarBtnStates(coord) {
+            const b = document.getElementById('btn-bold');
+            const i = document.getElementById('btn-italic');
+            const u = document.getElementById('btn-underline');
+            const fs = document.getElementById('font-size-indicator');
+
+            // Toggle border/bg coloring
+            if (appState.cellStyles.bold[coord]) b.classList.add('bg-gray-300'); else b.classList.remove('bg-gray-300');
+            if (appState.cellStyles.italic[coord]) i.classList.add('bg-gray-300'); else i.classList.remove('bg-gray-300');
+            if (appState.cellStyles.underline[coord]) u.classList.add('bg-gray-300'); else u.classList.remove('bg-gray-300');
+
+            // Size text indicator
+            const currentSize = appState.cellStyles.fontSize[coord] || 14;
+            fs.innerText = currentSize + 'px';
+        }
+
+        function changeFontSize(direction) {
+            const coord = appState.activeCell;
+            if (!coord) return;
+
+            const inputElem = document.getElementById(`cell-${coord}`);
+            if (!inputElem) return;
+
+            let currentSize = appState.cellStyles.fontSize[coord] || 14;
+            currentSize = Math.max(10, Math.min(24, currentSize + direction));
+            
+            appState.cellStyles.fontSize[coord] = currentSize;
+            inputElem.style.fontSize = currentSize + 'px';
+            
+            document.getElementById('font-size-indicator').innerText = currentSize + 'px';
+            saveToLocalStorage();
+        }
+
+        function alignCell(alignment) {
+            const coord = appState.activeCell;
+            if (!coord) return;
+
+            const inputElem = document.getElementById(`cell-${coord}`);
+            if (!inputElem) return;
+
+            appState.cellStyles.alignment[coord] = alignment;
+            inputElem.style.textAlign = alignment;
+            saveToLocalStorage();
+        }
+
+        function switchTab(tabIndex) {
+            appState.currentTab = tabIndex;
+            
+            // Manage visibility of different grids
+            document.querySelectorAll('.sheet-container').forEach((cont, idx) => {
+                if (idx + 1 === tabIndex) {
+                    cont.classList.remove('hidden');
+                } else {
+                    cont.classList.add('hidden');
+                }
+            });
+
+            // Update tab button styles
+            for (let i = 1; i <= 4; i++) {
+                const btn = document.getElementById(`tab-btn-${i}`);
+                if (i === tabIndex) {
+                    btn.className = "px-4 py-1.5 rounded-t-lg border-t-2 border-emerald-600 bg-white font-semibold text-emerald-800 shadow-sm flex items-center space-x-1.5 transition";
+                } else {
+                    btn.className = "px-4 py-1.5 rounded-t-lg border-t-2 border-transparent hover:bg-gray-200 text-gray-600 font-medium flex items-center space-x-1.5 transition";
+                }
+            }
+
+            // Sync formula bar content to the first cell of the chosen tab
+            let defaultCoord = 'B4';
+            if (tabIndex === 2) defaultCoord = 'Tab2_C4';
+            if (tabIndex === 3) defaultCoord = 'Tab3_C4';
+            if (tabIndex === 4) defaultCoord = 'Tab4_C5';
+
+            selectCell(defaultCoord);
+        }
+
+        function propagateSpeakerNames() {
+            // Read from Setup sheet variables
+            const spk1 = document.getElementById('cell-B8').value || '(첫 번째 토론자 미정)';
+            const spk2 = document.getElementById('cell-B9').value || '(두 번째 토론자 미정)';
+            const spk3 = document.getElementById('cell-B10').value || '(세 번째 토론자 미정)';
+
+            // Auto-reflect inside sub-sheets speaker cells (Formula mechanism)
+            document.getElementById('tab2-speaker-cell').innerText = `🎤 입론 발표자: ${spk1}`;
+            document.getElementById('tab3-speaker-cell').innerText = `🛡️ 반론 발표자: ${spk3}`;
+            document.getElementById('tab4-speaker-cell').innerText = `🏆 최후변론자: ${spk2}`;
+
+            // Sync printing layouts
+            document.getElementById('p-role1').innerText = spk1;
+            document.getElementById('p-role2').innerText = spk2;
+            document.getElementById('p-role3').innerText = spk3;
+
+            document.getElementById('p-spk1').innerText = spk1;
+            document.getElementById('p-spk2').innerText = spk2;
+            document.getElementById('p-spk3').innerText = spk3;
+        }
+
+        function syncStanceFromDropdown(val) {
+            appState.currentStance = val;
+            updateStanceUIEffects();
+            saveToLocalStorage();
+        }
+
+        function changeStance(val) {
+            appState.currentStance = val;
+            
+            const dropdown = document.getElementById('cell-B5');
+            if (dropdown) dropdown.value = val;
+            
+            updateStanceUIEffects();
+            saveToLocalStorage();
+            alertMessage(`토론 입장이 [${val}]으로 전환되었습니다. 대본 뼈대가 업데이트되었습니다.`);
+        }
+
+        function updateStanceUIEffects() {
+            const isPro = appState.currentStance === '찬성(금지)';
+            
+            // Update quick indicators
+            const proInd = document.getElementById('stance-pro-indicator');
+            const conInd = document.getElementById('stance-con-indicator');
+            
+            if (isPro) {
+                proInd.className = "px-3 py-1.5 rounded-md transition duration-200 bg-white text-emerald-700 shadow-sm";
+                conInd.className = "px-3 py-1.5 rounded-md transition duration-200 text-gray-500 hover:text-gray-900";
+                document.getElementById('current-stance-indicator-footer').innerText = "현재 입장: 찬성 (사용금지)";
+                document.getElementById('current-stance-indicator-footer').className = "bg-red-100 text-red-800 border border-red-200 px-2 py-0.5 rounded";
+            } else {
+                conInd.className = "px-3 py-1.5 rounded-md transition duration-200 bg-white text-blue-700 shadow-sm";
+                proInd.className = "px-3 py-1.5 rounded-md transition duration-200 text-gray-500 hover:text-gray-900";
+                document.getElementById('current-stance-indicator-footer').innerText = "현재 입장: 반대 (사용허용)";
+                document.getElementById('current-stance-indicator-footer').className = "bg-blue-100 text-blue-800 border border-blue-200 px-2 py-0.5 rounded";
+            }
+
+            // Sync core template sentences based on Stance
+            const wordStance = isPro ? "찬성(금지)" : "반대(허용)";
+            const verbStance = isPro ? "금지해야 한다" : "자율 사용을 허용해야 한다";
+            const oppositeStance = isPro ? "반대(허용)" : "찬성(금지)";
+
+            document.getElementById('tab2-stance-assertion').innerHTML = `💡 저희 팀은 이번 주제 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 <span class="text-red-600 font-bold underline px-1">${wordStance}</span> 합니다.`;
+            document.getElementById('tab2-stance-outro').innerHTML = `💡 따라서 저희는 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 최종적으로 다시 한번 <span class="text-red-600 font-bold underline px-1">${wordStance}</span> 합니다.`;
+            document.getElementById('tab4-stance-intro').innerHTML = `💡 판정단 여러분, 그리고 친구 여러분. 저희 <span class="text-amber-700 font-bold underline px-1">${wordStance}</span> 팀은 오늘 '교내 스마트폰 사용을 금지해야 한다'라는 논제에 대해 최종 최후 변론을 하겠습니다.`;
+            document.getElementById('tab4-stance-outro').innerHTML = `💡 우리 모두가 더 성장할 수 있는 행복한 학교생활을 위해, 저희 <span class="text-emerald-700 font-bold underline px-1">${wordStance}</span> 팀의 의견을 최종 선택해 주십시오. 이상으로 최후 변론을 마치겠습니다. 감사합니다.`;
+
+            // Print Syncs
+            document.getElementById('p-stance').innerText = wordStance;
+            document.getElementById('p-tab2-opinion').innerText = wordStance;
+            document.getElementById('p-tab2-final-opinion').innerText = wordStance + " 합니다";
+            document.getElementById('p-tab4-role').innerText = wordStance;
+            document.getElementById('p-tab4-final-role').innerText = wordStance;
+        }
+
+        function loadSampleData(stance) {
+            if(!confirm(`이미 작성된 내용이 지워지고 [${stance}] 예시 데이터로 덮어씌워집니다. 진행할까요?`)) {
+                return;
+            }
+
+            appState.currentStance = stance;
+            const dropdown = document.getElementById('cell-B5');
+            if (dropdown) dropdown.value = stance;
+
+            // Common info setup
+            appState.cells['B4'] = stance === '찬성(금지)' ? '스마트디톡스단' : '자율소통전사';
+            appState.cells['B8'] = '김철수 (입론자)';
+            appState.cells['B9'] = '박영희 (최후변론자)';
+            appState.cells['B10'] = '이민수 (반론자)';
+
+            if (stance === '찬성(금지)') {
+                // Tab 2 - 찬성 입론
+                appState.cells['Tab2_C4'] = '오늘날 거의 모든 청소년이 등하교뿐 아니라 교실 안에서도 스마트폰을 손에서 놓지 않고 있습니다. 과도한 스마트폰 중독과 사용이 교실 속 건전한 수업 환경을 위협하고 있다는 우려가 커지고 있습니다.';
+                appState.cells['Tab2_C6'] = '첫째, 수업 몰입도와 면학 분위기를 극대화할 수 있습니다.';
+                appState.cells['Tab2_C7'] = '수업 중 울리는 각종 메신저 알림음과 시각적 노출은 본인뿐만 아니라 교실 전체의 집중을 흐트러트립니다. 연구 보고에 따르면, 휴대폰 소지만으로도 뇌의 인지 자원이 분산되어 문제 해결 능력이 저하된다고 합니다.';
+                appState.cells['Tab2_C8'] = '둘째, 쉬는 시간 대면 소통 회복과 건강한 인간관계 증진에 기여합니다.';
+                appState.cells['Tab2_C9'] = '교내에서까지 모바일 속 가상 현실에만 몰입하면서 실제 교우들과 면대면으로 눈을 맞추며 사회적 상호작용을 나누는 시간이 거의 전멸했습니다. 또한 메신저상의 학교 폭력(사이버 불링)이 교내에서 심각한 사안으로 급부상 중입니다.';
+                appState.cells['Tab2_C10'] = '셋째, 성장기 뇌 발달 보호 및 디지털 디톡스의 소중한 공간 마련이 시급합니다.';
+                appState.cells['Tab2_C11'] = '자라나는 청소년기 학생들은 충동 억제와 이성적 조절 기능을 담당하는 전두엽이 미성숙한 단계입니다. 이들에게 무조건적인 사용과 자유 방임보다는 스마트폰과 거리두기를 실천하는 디톡스 훈련이 필수적입니다.';
+                appState.cells['Tab2_C12'] = '스마트폰은 유용한 기기이지만, 절제 능력이 아직 완성되지 않은 청소년들에게 수업 중 무제한적인 사용은 성장의 양분이 아닌 독이 됩니다. 눈앞에서 잠시 차단하는 규율이야말로 최적의 학습 환경을 보장하는 진정한 해결책입니다.';
+                
+                // Tab 3 - 찬성 반론
+                appState.cells['Tab3_C4'] = '상대 반대 팀은 스마트폰이 학습 도구와 비상 연락, 학생 자율권의 관점에서 반드시 사용이 상시 허용되어야 한다고 대단히 역설하셨습니다. 하지만 이는 극도로 유해한 교내 실태를 인지하지 못한 현실성 없는 안일함입니다.';
+                appState.cells['Tab3_C5'] = '상대 팀은 첫째 주장으로 스마트폰의 백과사전 및 보조 교육 가치를 들었습니다. 하지만 현재 전국 대부분의 교실에는 1인 1크롬북이나 공용 교육 태블릿이 지급되어 안전하게 학습할 수 있으며, 개인 기기는 주로 오락 수단으로 악용될 뿐입니다.';
+                appState.cells['Tab3_C6'] = '둘째 주장으로 과도한 학생 기본권 및 자유 침해를 제기하셨습니다. 하지만 학교 급식에서 영양 균형을 위해 제한을 두고 교칙이 존재하는 것처럼, 스마트폰 교내 금지는 자유 구속이 아니라 쾌적하게 배울 환경을 복원하기 위한 최선의 공동체 규칙입니다.';
+                appState.cells['Tab3_C7'] = '셋째 주장인 비상시 소통 부재 우려에 대해, 등하교 시 조례/종례 시간에 반환이 되며 교내 일과 중 비상상황이 터지면 즉시 교무실 및 담임선생님 행정망을 통해 완벽하게 긴급 연락이 가능하므로 부재의 두려움은 논리에 맞지 않습니다.';
+                appState.cells['Tab3_C8'] = '문제가 일어날 여지가 명백함에도 통제하기 귀찮다는 이유로 무작정 허용과 방임을 일관하는 것은 교육기관의 직무유기이며 합리화일 뿐입니다.';
+
+                // Tab 4 - 찬성 최후변론
+                appState.cells['Tab4_C5'] = '오늘 반대 팀은 교내에서조차 통제 장치 없이 온전히 스스로 조절하는 방안을 배우자고 강력히 주장했습니다. 하지만 이것은 브레이크 제동이 아직 서툰 상태에서 급한 경사길을 마음껏 운전하도록 자전거를 밀어주는 격입니다. 속담에 "소 잃고 외양간 고친다"라는 말이 있듯이 학생들의 주의력과 신체 리듬, 인간관계 소통이 완전히 무너진 다음 대책을 구상하면 그때는 이미 늦습니다.';
+                appState.cells['Tab4_C6'] = '학교는 학생들이 스마트 디톡스를 스스로 연습해 볼 수 있는 안전한 보루가 되어주어야 합니다. 교문 통제와 수업 중 기기 차단은 미래 사회에 필요한 절제력을 길러주는 가장 선하고 확실한 학습 보호망입니다.';
+            } else {
+                // Tab 2 - 반대 입론 (허용)
+                appState.cells['Tab2_C4'] = '오늘날 스마트폰은 단순한 엔터테인먼트 도구를 넘어 일상 소통과 정보 탐색의 중심이자 필수재가 되었습니다. 디지털 교육 혁신 시대에 스마트폰의 사용을 구시대적 통제 방식으로 차단하는 교육은 시대착오적입니다.';
+                appState.cells['Tab2_C6'] = '첫째, 스마트 기기는 훌륭한 맞춤형 자기주도 학습 파트너입니다.';
+                appState.cells['Tab2_C7'] = '토론 준비 중 모르는 시사 단어를 실시간 검색하고 학습 커뮤니티(패들렛, 멘티미터)에 참여하며 정보 리터러시 능력을 키웁니다. 이를 무조건 뺏어 일차원적인 주입식 교실로 퇴보시킬 이유가 전혀 없습니다.';
+                appState.cells['Tab2_C8'] = '둘째, 통제가 아닌 자율성을 바탕으로 한 자기조절 능력을 배양해야 합니다.';
+                appState.cells['Tab2_C9'] = '눈앞에서 전면 억압하고 빼앗는 것은 일시적 침묵일 뿐 교문 밖을 나서는 순간 보상 심리로 인한 심각한 집착을 유발합니다. 학교 안에서 안전하게 교사와 친구들의 피드백을 들으며 올바른 디지털 네티켓과 스크린 타임 제어 능력을 연습해야 합니다.';
+                document.getElementById('cell-Tab2_C9').value = appState.cells['Tab2_C9'];
+                appState.cells['Tab2_C10'] = '셋째, 긴급 연락 확보 및 소통 활성화와 사회 안전망 작동이 긴요합니다.';
+                appState.cells['Tab2_C11'] = '방과 후 학원 동선 확인이나 등하교 시 돌발 교통 상황, 응급 재해 등이 발생할 때 즉시 학부모와 연결이 가닿지 않으면 불필요한 불안과 혼란이 야기됩니다. 소지 및 정돈된 자율 사용을 보장하는 것이 안전상 무조건 우수합니다.';
+                appState.cells['Tab2_C12'] = '스마트폰은 우리에게 없어서는 안 될 디지털 문명의 총아입니다. 눈앞에서 강제로 압수하여 차단해버리는 주먹구구식 접근은 근본적 해결을 기피하는 편의주의적 행태에 불과합니다.';
+
+                // Tab 3 - 반대 반론 (허용)
+                appState.cells['Tab3_C4'] = '상대 찬성 팀은 스마트폰이 학업 방해를 발생시키고 교우 갈등의 주범이 된다는 자극적인 주장만을 부풀려 무조건적인 강제 수거와 금지를 밀어붙이고 있습니다. 하지만 이는 도구의 특성을 무시한 일률적인 구속 규제입니다.';
+                appState.cells['Tab3_C5'] = '상대 팀은 수업 시간 집중력 상실의 근본 원인을 스마트폰으로만 한정했습니다. 그러나 이는 기기 사용 자체가 아니라 수업의 동기유발과 몰입 흥미도의 결핍 문제입니다. 스마트폰이 없어도 학생들은 낙서를 하거나 엎드려 잠을 잡니다. 뺏어서 가두기보단 에듀테크로 참여를 이끌어야 합니다.';
+                appState.cells['Tab3_C6'] = '둘째 주장인 사이버 괴롭힘과 SNS 집착 논리 또한 부당합니다. 갈등은 대면에서도 활발히 일어나며, 디지털 사회화 예절을 올바로 훈련해 가이드라인을 잡아주지 않으면 어떠한 공간에서도 다른 방식의 폭력과 미성숙이 재생산됩니다. 도망치기보단 정면으로 다루어야 합니다.';
+                appState.cells['Tab3_C7'] = '셋째 주장인 담임교사 연락망 대안 역시 지극히 구태의연합니다. 수백 명이 있는 교내에서 긴밀한 부모-자식 간 소통 요구를 행정망에 일일이 의존하도록 규정하는 행위는 심각한 절차적 낭비이자 프라이버시 제한입니다.';
+                appState.cells['Tab3_C8'] = '부작용과 과도한 염려에 매몰되어 칼이 위험하다며 주방에서 요리를 모조리 금지하는 행위와 다를 바 없습니다. 학교는 주체적 문화를 유도해야 마땅합니다.';
+
+                // Tab 4 - 반대 최후변론
+                appState.cells['Tab4_C5'] = '오늘 토론에서 찬성 측은 문제가 두려워 교문에서 스마트폰을 모두 차단하자는 폐쇄적 통제를 강조하셨습니다. 하지만 이것은 자전거가 미숙하다고 해서 아예 타는 기회를 차단하며 평생 기어 다니게 하자는 처방입니다. 속담에 "구더기 무서워 장 못 담그랴"라는 격언이 있듯이, 디지털 시대를 헤쳐 나갈 학생들이 부작용이 두렵다는 이유로 기기로부터 눈과 손을 가려서는 결코 주체적인 인재로 거듭날 수 없습니다.';
+                appState.cells['Tab4_C6'] = '학교는 미래를 지향하며 무작정 통제하기보단 사용 시간 예절, 집중 모드 가동법 등 삶에 유용한 절제 시스템을 공동으로 구성하고 보조바퀴를 달아주어야 합니다. 그것이 학교의 진짜 교육 사명입니다.';
+            }
+
+            // Sync input fields values
+            initUI();
+            updateStanceUIEffects();
+            alertMessage(`[${stance}] 추천 대본 예시가 모든 시트에 완벽하게 입력되었습니다!`);
+        }
+
+        function saveToLocalStorage() {
+            const dataToSave = {
+                cells: appState.cells,
+                currentStance: appState.currentStance,
+                cellStyles: appState.cellStyles
+            };
+            localStorage.setItem('google_sheets_debate_v1', JSON.stringify(dataToSave));
+        }
+
+        function resetData() {
+            if (confirm('정말로 모든 작성 내용을 시트 초기 상태로 돌릴까요? (지워진 복구 불가능)')) {
+                localStorage.removeItem('google_sheets_debate_v1');
+                location.reload();
+            }
+        }
+
+        function toggleHelpModal(show) {
+            const modal = document.getElementById('help-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        function showQuickHelp() {
+            toggleHelpModal(true);
+        }
+
+        function alertMessage(msg) {
+            const alertBox = document.getElementById('alert-box');
+            document.getElementById('alert-text').innerText = msg;
+            alertBox.classList.remove('translate-y-20', 'opacity-0');
+            alertBox.classList.add('translate-y-0', 'opacity-100');
+            
+            setTimeout(() => {
+                alertBox.classList.add('translate-y-20', 'opacity-0');
+                alertBox.classList.remove('translate-y-0', 'opacity-100');
+            }, 3500);
+        }
+
+        function openPrintModal() {
+            // Fill print layout variables with current active input states
+            document.getElementById('p-team-name').innerText = document.getElementById('cell-B4').value || '(모둠명 미설정)';
+            document.getElementById('p-stance').innerText = appState.currentStance;
+
+            // Sheet 2 values
+            document.getElementById('p-tab2-bg').innerText = document.getElementById('cell-Tab2_C4').value || '배경설명 없음';
+            document.getElementById('p-tab2-opinion').innerText = appState.currentStance;
+            document.getElementById('p-tab2-final-opinion').innerText = appState.currentStance;
+            
+            document.getElementById('p-tab2-reason1').innerText = document.getElementById('cell-Tab2_C6').value || '이유 1 공란';
+            document.getElementById('p-tab2-ev1').innerText = document.getElementById('cell-Tab2_C7').value || '근거 1 공란';
+            document.getElementById('p-tab2-reason2').innerText = document.getElementById('cell-Tab2_C8').value || '이유 2 공란';
+            document.getElementById('p-tab2-ev2').innerText = document.getElementById('cell-Tab2_C9').value || '근거 2 공란';
+            document.getElementById('p-tab2-reason3').innerText = document.getElementById('cell-Tab2_C10').value || '이유 3 공란';
+            document.getElementById('p-tab2-ev3').innerText = document.getElementById('cell-Tab2_C11').value || '근거 3 공란';
+            
+            document.getElementById('p-tab2-summary').innerText = document.getElementById('cell-Tab2_C12').value || '주장 요약 없음';
+
+            // Sheet 3 values
+            document.getElementById('p-tab3-opp').innerText = document.getElementById('cell-Tab3_C4').value || '상대 주장 요약 공란';
+            document.getElementById('p-tab3-rebut1').innerText = document.getElementById('cell-Tab3_C5').value || '반박 1 공란';
+            document.getElementById('p-tab3-rebut2').innerText = document.getElementById('cell-Tab3_C6').value || '반박 2 공란';
+            document.getElementById('p-tab3-rebut3').innerText = document.getElementById('cell-Tab3_C7').value || '반박 3 공란';
+            document.getElementById('p-tab3-close').innerText = document.getElementById('cell-Tab3_C8').value || '반론 마무리 공란';
+
+            // Sheet 4 values
+            document.getElementById('p-tab4-role').innerText = appState.currentStance;
+            document.getElementById('p-tab4-final-role').innerText = appState.currentStance;
+            document.getElementById('p-tab4-metaphor').innerText = document.getElementById('cell-Tab4_C5').value || '비유 격언 대본 공란';
+            document.getElementById('p-tab4-alt').innerText = document.getElementById('cell-Tab4_C6').value || '교육 대안 공란';
+
+            // Propagate names one more time
+            propagateSpeakerNames();
+
+            // Fire browser print window
+            window.print();
+        }
+
+        function exportToExcel() {
+            // Format HTML content to download as excel recognizable xls format
+            let excelTemplate = `
+            <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+            <head>
+                <meta http-equiv="content-type" content="application/vnd.ms-excel; charset=UTF-8">
+                <style>
+                    table { border-collapse: collapse; }
+                    td, th { border: 1px solid #ddd; padding: 6px; font-family: 'Malgun Gothic', Arial; }
+                    .header { background-color: #0f9d58; color: white; font-weight: bold; text-align: center; }
+                    .sub-header { background-color: #f2f2f2; font-weight: bold; }
+                </style>
+            </head>
+            <body>
+                <h2>📊 교내 스마트폰 사용 토론 준비표 - 통합 내역</h2>
+                
+                <h3>[모둠 설정 및 역할 분담]</h3>
+                <table>
+                    <tr><th class="header">구분</th><th class="header">내용</th></tr>
+                    <tr><td>모둠 / 팀 이름</td><td>${document.getElementById('cell-B4').value}</td></tr>
+                    <tr><td>팀 공식 입장</td><td>${appState.currentStance}</td></tr>
+                    <tr><td>첫 번째 토론자 (입론)</td><td>${document.getElementById('cell-B8').value}</td></tr>
+                    <tr><td>두 번째 토론자 (최후변론)</td><td>${document.getElementById('cell-B9').value}</td></tr>
+                    <tr><td>세 번째 토론자 (반론)</td><td>${document.getElementById('cell-B10').value}</td></tr>
+                </table>
+                <br>
+                
+                <h3>[01. 입론 단계 내용]</h3>
+                <table>
+                    <tr><th class="header">단계</th><th class="header">구분</th><th class="header">본문 기록</th></tr>
+                    <tr><td>서론</td><td>배경 설명</td><td>${document.getElementById('cell-Tab2_C4').value}</td></tr>
+                    <tr><td>본론</td><td>이유 1</td><td>${document.getElementById('cell-Tab2_C6').value}</td></tr>
+                    <tr><td>본론</td><td>근거 1</td><td>${document.getElementById('cell-Tab2_C7').value}</td></tr>
+                    <tr><td>본론</td><td>이유 2</td><td>${document.getElementById('cell-Tab2_C8').value}</td></tr>
+                    <tr><td>본론</td><td>근거 2</td><td>${document.getElementById('cell-Tab2_C9').value}</td></tr>
+                    <tr><td>본론</td><td>이유 3</td><td>${document.getElementById('cell-Tab2_C10').value}</td></tr>
+                    <tr><td>본론</td><td>근거 3</td><td>${document.getElementById('cell-Tab2_C11').value}</td></tr>
+                    <tr><td>결론</td><td>주장 요약</td><td>${document.getElementById('cell-Tab2_C12').value}</td></tr>
+                </table>
+                <br>
+
+                <h3>[02. 반론 단계 내용]</h3>
+                <table>
+                    <tr><th class="header">구분</th><th class="header">본문 기록</th></tr>
+                    <tr><td>상대 주장 분석</td><td>${document.getElementById('cell-Tab3_C4').value}</td></tr>
+                    <tr><td>상대 주장 1차 반박</td><td>${document.getElementById('cell-Tab3_C5').value}</td></tr>
+                    <tr><td>상대 주장 2차 반박</td><td>${document.getElementById('cell-Tab3_C6').value}</td></tr>
+                    <tr><td>상대 주장 3차 반박</td><td>${document.getElementById('cell-Tab3_C7').value}</td></tr>
+                    <tr><td>반론 마무리</td><td>${document.getElementById('cell-Tab3_C8').value}</td></tr>
+                </table>
+                <br>
+
+                <h3>[03. 최후 변론 단계 내용]</h3>
+                <table>
+                    <tr><th class="header">구분</th><th class="header">본문 기록</th></tr>
+                    <tr><td>쟁점 비유 및 격언 활용</td><td>${document.getElementById('cell-Tab4_C5').value}</td></tr>
+                    <tr><td>최종 대안 및 학교의 역할</td><td>${document.getElementById('cell-Tab4_C6').value}</td></tr>
+                </table>
+            </body>
+            </html>
+            `;
+
+            // Export logic (Using simple blob to XLS)
+            const blob = new Blob([excelTemplate], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `교내스마트폰사용_토론준비시트_${appState.currentStance}.xls`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alertMessage('엑셀 문서 다운로드가 완료되었습니다!');
+        }
+    </script>
+</body>
+</html>
